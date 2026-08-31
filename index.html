@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <title>IMPASTO · 实时油画渲染引擎</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314130f'/%3E%3Cpath d='M6 22l5-9 4 6 5-12 6 15z' fill='%23d98324'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <div id="app">
+      <header id="topbar">
+        <div class="brand">
+          <b>IMPASTO</b>
+          <span>WebGL2 实时油画渲染引擎 · 颜料场 / 笔毛沉积 / 减色混色 / 厚涂光照</span>
+        </div>
+        <div class="actions">
+          <button id="btn-demo" class="primary">演示笔触</button>
+          <button id="btn-compose">AI 构图</button>
+          <span class="sep"></span>
+          <button id="btn-undo">撤销</button>
+          <button id="btn-redo">重做</button>
+          <button id="btn-clear">清空</button>
+          <button id="btn-export">导出 PNG</button>
+        </div>
+      </header>
+
+      <div id="workspace">
+        <!-- ============ 左：笔刷与笔触参数 ============ -->
+        <aside id="left" class="panel">
+          <section class="group">
+            <h3>笔刷 <small>Brush</small></h3>
+            <div id="brush-grid" class="brush-grid"></div>
+            <p id="brush-desc" class="hint"></p>
+          </section>
+
+          <section class="group">
+            <h3>笔触参数 <small>Stroke</small></h3>
+            <label class="ctl">
+              <span>笔宽</span>
+              <input type="range" id="s-width" min="2" max="420" step="1" value="46" />
+              <output>46</output>
+            </label>
+            <label class="ctl">
+              <span>厚度</span>
+              <input type="range" id="s-thickness" min="0" max="1" step="0.01" value="0.78" />
+              <output>0.78</output>
+            </label>
+            <label class="ctl">
+              <span>浓稠度</span>
+              <input type="range" id="s-viscosity" min="0" max="1" step="0.01" value="0.72" />
+              <output>0.72</output>
+            </label>
+            <label class="ctl">
+              <span>压力</span>
+              <input type="range" id="s-pressure" min="0" max="1" step="0.01" value="0.86" />
+              <output>0.86</output>
+            </label>
+            <label class="ctl">
+              <span>湿度</span>
+              <input type="range" id="s-wetness" min="0" max="1" step="0.01" value="0.9" />
+              <output>0.9</output>
+            </label>
+            <label class="ctl">
+              <span>含色量</span>
+              <input type="range" id="s-load" min="0" max="1" step="0.01" value="1" />
+              <output>1.00</output>
+            </label>
+            <label class="ctl">
+              <span>拖拽力</span>
+              <input type="range" id="s-drag" min="0" max="2" step="0.01" value="1" />
+              <output>1.00</output>
+            </label>
+            <label class="ctl">
+              <span>笔角</span>
+              <input type="range" id="s-angle" min="0" max="180" step="1" value="0" />
+              <output>0°</output>
+            </label>
+            <label class="ctl check">
+              <input type="checkbox" id="c-scrape" />
+              <span>调色刀刮除模式（露出下层）</span>
+            </label>
+            <p class="hint">
+              <b>含色量</b>=笔上带多少颜料：调到 <b>0</b> 就是一支干净的笔 ——
+              只把画布上已有的湿颜料揉合、拖匀，不添新色（画家的"扫笔"）。
+              <b>拖拽力</b>决定笔把湿颜料推走的能力：越大越容易把两块颜色揉到一起。
+            </p>
+          </section>
+
+          <section class="group">
+            <h3>干燥 <small>Drying</small></h3>
+            <label class="ctl">
+              <span>干燥速度</span>
+              <input type="range" id="s-drying" min="0" max="1" step="0.01" value="0.18" />
+              <output>0.18</output>
+            </label>
+            <p class="hint">湿度决定能否“湿画湿”混合；厚颜料干得更慢。设为 0 可永久保持湿润。</p>
+          </section>
+        </aside>
+
+        <!-- ============ 中：画布 ============ -->
+        <div id="stage">
+          <div id="canvas-wrap">
+            <canvas id="gl"></canvas>
+            <div id="light-hint">按住 <kbd>Alt</kbd> 拖动可旋转光源</div>
+          </div>
+        </div>
+
+        <!-- ============ 右：颜料 / 光照 / 画布 ============ -->
+        <aside id="right" class="panel">
+          <section class="group">
+            <h3>颜料 <small>Pigments</small></h3>
+            <div id="palette" class="palette"></div>
+            <div class="current-color">
+              <span>当前色</span>
+              <i id="cur-color"></i>
+              <code id="cur-hex">#000000</code>
+            </div>
+          </section>
+
+          <section class="group">
+            <h3>调色台 <small>Kubelka–Munk 减色混色</small></h3>
+            <div class="mixer">
+              <button class="mix-slot" id="mix-a" title="点击设为颜料 A"></button>
+              <span class="mix-op">+</span>
+              <button class="mix-slot" id="mix-b" title="点击设为颜料 B"></button>
+              <span class="mix-op">=</span>
+              <i class="mix-result" id="mix-result"></i>
+            </div>
+            <label class="ctl">
+              <span>配比</span>
+              <input type="range" id="s-mix" min="0" max="1" step="0.01" value="0.5" />
+              <output>0.50</output>
+            </label>
+            <div class="row">
+              <button id="btn-mix-apply" class="wide">采用混色</button>
+              <button id="btn-mix-random" title="随机取两种颜料混合">随机</button>
+            </div>
+            <div class="row">
+              <button id="btn-blend-demo" class="wide">
+                在画布上把这两色揉在一起 ▸
+              </button>
+            </div>
+            <p id="mix-note" class="hint"></p>
+          </section>
+
+          <section class="group">
+            <h3>光照与材质 <small>Light</small></h3>
+            <label class="ctl">
+              <span>方位角</span>
+              <input type="range" id="s-azimuth" min="0" max="360" step="1" value="318" />
+              <output>318°</output>
+            </label>
+            <label class="ctl">
+              <span>高度角</span>
+              <input type="range" id="s-elevation" min="4" max="88" step="1" value="34" />
+              <output>34°</output>
+            </label>
+            <label class="ctl">
+              <span>浮雕强度</span>
+              <input type="range" id="s-relief" min="0" max="3" step="0.01" value="1" />
+              <output>1.00</output>
+            </label>
+            <label class="ctl">
+              <span>油彩光泽</span>
+              <input type="range" id="s-gloss" min="0" max="2" step="0.01" value="1" />
+              <output>1.00</output>
+            </label>
+            <label class="ctl">
+              <span>投影强度</span>
+              <input type="range" id="s-shadow" min="0" max="1.5" step="0.01" value="0.95" />
+              <output>0.95</output>
+            </label>
+          </section>
+
+          <section class="group">
+            <h3>画布 <small>Canvas</small></h3>
+            <label class="ctl">
+              <span>分辨率</span>
+              <select id="sel-res">
+                <option value="1024">1024（长边）</option>
+                <option value="1536">1536</option>
+                <option value="2048" selected>2048</option>
+                <option value="3072">3072</option>
+              </select>
+            </label>
+            <label class="ctl">
+              <span>布纹</span>
+              <input type="range" id="s-weave" min="0" max="2" step="0.01" value="1" />
+              <output>1.00</output>
+            </label>
+            <label class="ctl">
+              <span>底色</span>
+              <select id="sel-primer">
+                <option value="#e8e0cf">亚麻白</option>
+                <option value="#cbbba2">暖灰底</option>
+                <option value="#8d7a63">土黄底</option>
+                <option value="#3a3630">深色底</option>
+              </select>
+            </label>
+            <div class="row">
+              <button id="btn-rebuild" class="wide">按当前比例重建画布</button>
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      <footer id="statusbar">
+        <span id="st-fps">–</span>
+        <span id="st-size">–</span>
+        <span id="st-strokes">笔画 0</span>
+        <span id="st-brush">–</span>
+        <span class="grow"></span>
+        <span class="mono">window.Painter 已就绪 · 控制台可调用 Painter.help()</span>
+      </footer>
+    </div>
+
+    <div id="fatal" hidden></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

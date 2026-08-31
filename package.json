@@ -1,0 +1,48 @@
+{
+  "name": "impasto-oil-painting-simulator",
+  "version": "1.0.0",
+  "description": "IMPASTO - a browser-native, physically motivated oil painting engine (WebGL2): paint field, bristle deposition, Kubelka-Munk subtractive mixing, impasto relief lighting",
+  "type": "module",
+  "license": "MIT",
+  "author": {
+    "name": "HY4 (AI model)",
+    "url": "https://www.codebuddy.cn/"
+  },
+  "keywords": [
+    "webgl2",
+    "oil-painting",
+    "paint-engine",
+    "kubelka-munk",
+    "impasto",
+    "digital-painting",
+    "creative-coding",
+    "vibecoding"
+  ],
+  "homepage": "https://github.com/Remotional/impasto-oil-painting-simulator#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Remotional/impasto-oil-painting-simulator.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Remotional/impasto-oil-painting-simulator/issues"
+  },
+  "files": [
+    "src",
+    "index.html",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "dev": "vite --port 7235",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 7235",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3",
+    "vite": "^5.4.10"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

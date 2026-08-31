@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Logs
+*.log
+vite.log
+
+# Test / debug screenshots
+tools/shots/
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
